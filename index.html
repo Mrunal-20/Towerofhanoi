@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tower of Hanoi (3 Discs, 3 Pegs)</title>
+  <style>
+    body {
+      background: #fff6dc;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 40px;
+    }
+    h2 { margin-bottom: 10px; }
+    #game {
+      display: flex;
+      justify-content: space-around;
+      margin: 40px auto 10px;
+      max-width: 700px;
+    }
+    .peg {
+      position: relative;
+      width: 140px;
+      height: 260px;
+      border-bottom: 10px solid #445;
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: center;
+      margin: 0 4px;
+    }
+    .stick {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 12px;
+      height: 200px;
+      background: #464646;
+      border-radius: 6px;
+      z-index: 0;
+    }
+    .disc {
+      height: 32px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+      position: relative;
+      z-index: 2;
+      cursor: pointer;
+      border: 2px solid #34333c;
+      transition: box-shadow 0.15s, top 0.18s;
+      outline: none;
+    }
+    .disc.smallest {
+      width: 60px;
+      background: #72c1ff;
+    }
+    .disc.medium {
+      width: 92px;
+      background: #42e082;
+    }
+    .disc.largest {
+      width: 120px;
+      background: #ee6987;
+    }
+    .disc.selected {
+      box-shadow: 0 2px 18px #7f7f7f;
+      top: -7px;
+      border-color: #ffdd57;
+    }
+    .peg.selected-peg {
+      background: #fffcdb;
+      border-color: #ebb;
+    }
+    #controls {
+      margin-top: 35px;
+    }
+    #moves {
+      margin-top: 18px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Tower of Hanoi (3 Discs, 3 Pegs)</h2>
+  <div id="game">
+    <div class="peg" id="peg-0">
+      <div class="stick"></div>
+    </div>
+    <div class="peg" id="peg-1">
+      <div class="stick"></div>
+    </div>
+    <div class="peg" id="peg-2">
+      <div class="stick"></div>
+    </div>
+  </div>
+  <div id="controls">
+    <button onclick="resetGame()">Reset</button>
+    <button onclick="autoSolve()">Auto Solve</button>
+  </div>
+  <div id="moves">Moves: <span id="moveCount">0</span></div>
+  <script>
+    // Disc sizes: 0 = largest, 1 = medium, 2 = smallest
+    const discs = [
+      { size: 2, class: 'smallest' },
+      { size: 1, class: 'medium' },
+      { size: 0, class: 'largest' }
+    ];
+
+    let pegs = [[], [], []]; // peg 0: left, peg 1: middle, peg 2: right
+    let selectedDisc = null;
+    let selectedPeg = null;
+    let moveCount = 0;
+    const moveCountEl = document.getElementById('moveCount');
+
+    function renderPegs() {
+      for (let i = 0; i < 3; ++i) {
+        const pegDiv = document.getElementById(`peg-${i}`);
+        pegDiv.innerHTML = '<div class="stick"></div>';
+        pegDiv.classList.toggle('selected-peg', selectedPeg === i);
+
+        pegs[i].forEach((discIdx, index) => {
+          let discObj = discs[discIdx];
+          const div = document.createElement('div');
+          div.className = `disc ${discObj.class}` +
+            (selectedDisc && selectedDisc.discIdx === discIdx && selectedDisc.pegIdx === i ? 'selected' : '');
+          div.setAttribute('tabindex', '0');
+          div.setAttribute('data-peg', i);
+          div.setAttribute('data-disc', discIdx);
+          div.onclick = (e) => selectDisc(i, discIdx);
+          pegDiv.appendChild(div);
+        });
+      }
+      moveCountEl.textContent = moveCount;
+    }
+
+    function selectDisc(pegIdx, discIdx) {
+      if (selectedDisc) {
+        // Try to move
+        tryMove(selectedDisc.pegIdx, pegIdx);
+        selectedDisc = null;
+        selectedPeg = null;
+      } else {
+        // Only select topmost disc
+        if (pegs[pegIdx].length && pegs[pegIdx][pegs[pegIdx].length - 1] === discIdx) {
+          selectedDisc = { pegIdx, discIdx };
+          selectedPeg = pegIdx;
+        }
+      }
+      renderPegs();
+    }
+
+    function tryMove(from, to) {
+      if (from === to || !pegs[from].length) return;
+
+      const disc = pegs[from][pegs[from].length - 1];
+      // only allow move if either dest peg is empty or top is larger
+      if (!pegs[to].length || pegs[to][pegs[to].length - 1] > disc) {
+        pegs[from].pop();
+        pegs[to].push(disc);
+        moveCount++;
+      }
+    }
+
+    function pegClick(pegIdx) {
+      if (selectedDisc) {
+        tryMove(selectedDisc.pegIdx, pegIdx);
+        selectedDisc = null;
+        selectedPeg = null;
+        renderPegs();
+      }
+    }
+
+    document.querySelectorAll('.peg').forEach((peg, idx) => {
+      peg.onclick = () => pegClick(idx);
+    });
+
+    function resetGame() {
+      pegs = [[2,1,0],[],[]];
+      selectedDisc = null;
+      selectedPeg = null;
+      moveCount = 0;
+      renderPegs();
+    }
+    resetGame();
+
+    // --- Auto-solve recursive algorithm ---
+    async function autoSolve() {
+      resetGame();
+      await sleep(500);
+      await hanoiRecursive(3, 0, 2, 1);
+    }
+    async function hanoiRecursive(n, from, to, aux) {
+      if (n === 0) return;
+      await hanoiRecursive(n-1, from, aux, to);
+      await sleep(650);
+      pegs[to].push(pegs[from].pop());
+      moveCount++;
+      renderPegs();
+      await hanoiRecursive(n-1, aux, to, from);
+    }
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+  </script>
+</body>
+</html>
